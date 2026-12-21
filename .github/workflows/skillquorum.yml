@@ -50,7 +50,7 @@ jobs:
         run: node dist/cli.js test . --format sarif --output skillquorum.sarif
 
       - name: Upload SARIF
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: skillquorum.sarif
           category: skillquorum

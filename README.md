@@ -190,7 +190,7 @@ jobs:
         with:
           node-version: 22
       - run: npx skillquorum@0.2.0 test --format sarif --output skillquorum.sarif
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
           sarif_file: skillquorum.sarif

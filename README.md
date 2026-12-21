@@ -1,29 +1,58 @@
 # SkillQuorum
 
-**One gate for Agent Skills and MCP servers.** SkillQuorum discovers every skill and MCP server in a repository, lints them against the [Agent Skills specification](https://agentskills.io/specification), measures their token cost, and scans the installed roster for trigger collisions — fully offline, with no API keys.
+[![npm version](https://img.shields.io/npm/v/skillquorum.svg)](https://www.npmjs.com/package/skillquorum)
+[![CI](https://github.com/alxv/skillquorum/actions/workflows/skillquorum.yml/badge.svg)](https://github.com/alxv/skillquorum/actions/workflows/skillquorum.yml)
+[![license](https://img.shields.io/npm/l/skillquorum.svg)](LICENSE)
+[![node](https://img.shields.io/node/v/skillquorum.svg)](package.json)
 
-This is the **v0.1 offline core**. Planned next: adapters for existing security scanners and MCP testers, an MCP `2026-07-28` readiness report, and a consensus verdict that reconciles scanners that disagree. None of these exist yet.
+**One offline check for the Agent Skills and MCP servers in your repo.**
 
-> SkillQuorum orchestrates and complements existing engines (Snyk Agent Scan, Cisco skill-scanner, mcp-assert, airlock, …). It does not re-implement their detection logic. The collision scan is a deterministic **lexical proxy** for agent routing, not a model-based guarantee.
+SkillQuorum finds every `SKILL.md` and MCP server config in a repository, lints each skill against the [Agent Skills specification](https://agentskills.io/specification), estimates its token cost, and flags skills whose descriptions compete for the same triggers. It needs no network and no API keys, produces deterministic output, and emits SARIF for the GitHub Security tab.
+
+```text
+$ npx skillquorum test
+
+SkillQuorum v0.1.0
+Inventory   3 skills · 2 MCP servers · ~247 tokens
+Lint        1 error(s), 1 warning(s)
+  ERR  [SQ012] Bad_Name Skill name 'Bad_Name' must be lowercase alphanumeric with single hyphens, not starting or ending with a hyphen. .cursor/rules/Bad_Name/SKILL.md
+  WARN [SQ040] Bad_Name Referenced file 'references/NOPE.md' does not exist in the skill directory. .cursor/rules/Bad_Name/SKILL.md:8
+Collisions  1 pair(s)
+  db-migrator ↔ postgres-tuning  worst-victim 0.61 · sim 0.42 shared: add, index, migration, postgr, postgresql, query
+```
+
+## Status: v0.1, offline core
+
+| Area | Status |
+|---|---|
+| Skill discovery, spec lint, hidden-Unicode and broken-link checks | Available |
+| Per-skill and workspace token budgets (estimated) | Available |
+| Trigger-collision scan (lexical) | Available |
+| JSON and SARIF 2.1.0 output, CI exit codes | Available |
+| MCP server **discovery and inventory** | Available |
+| MCP server **testing** (conformance, fuzzing, `2026-07-28` readiness) | Planned |
+| Adapters for existing security scanners and sandboxes | Planned |
+| Consensus verdict across scanners that disagree | Planned |
+
+SkillQuorum is **not a security scanner**. It does not detect malicious skills, run skill scripts, or sandbox anything. For that, use a dedicated scanner such as [Snyk Agent Scan](https://github.com/snyk/agent-scan) or [Cisco skill-scanner](https://github.com/cisco-ai-defense/skill-scanner). Planned adapters will run those tools from SkillQuorum rather than re-implement them.
 
 ## Install
 
-```bash
-npx skillquorum test
-```
-
-Or add it as a dev dependency:
+Requires Node.js 22.12 or newer.
 
 ```bash
-npm install -D skillquorum
+npx skillquorum test            # run once, no install
+npm install -D skillquorum      # or add to a project
 ```
 
 ## Usage
 
 ```bash
-skillquorum test [path]        # lint + token budget + collision scan, gates CI
-skillquorum inventory [path]   # list skills, MCP servers, and total token cost
+skillquorum test [path]         # lint + token budget + collision scan; gates CI
+skillquorum inventory [path]    # list skills, MCP servers, and total token cost
 ```
+
+`path` defaults to the current directory.
 
 ### Options
 
@@ -31,7 +60,7 @@ skillquorum inventory [path]   # list skills, MCP servers, and total token cost
 |---|---|---|---|
 | `--format` | `text`, `json`, `sarif` | `text` | Output format |
 | `--output` | file path | stdout | Write the report to a file |
-| `--fail-on` | `error`, `warning` | `error` | Severity that makes the run fail |
+| `--fail-on` | `error`, `warning` | `error` | Lowest severity that fails the run |
 | `-h`, `--help` | | | Show help |
 | `-v`, `--version` | | | Show version |
 
@@ -41,37 +70,54 @@ skillquorum inventory [path]   # list skills, MCP servers, and total token cost
 |---|---|
 | `0` | Passed (no findings at or above `--fail-on`) |
 | `1` | Findings at or above `--fail-on` |
-| `2` | Config or usage error |
+| `2` | Config or usage error (bad flag, malformed `skillquorum.toml`) |
+
+Unknown flags and invalid values fail with exit code 2 instead of being ignored, so a typo in a workflow file can't quietly weaken the gate.
 
 ## What it checks
 
-### Discovery (`SQ001`–`SQ003`)
-Finds `SKILL.md` files under `.agents/skills`, `.claude/skills`, `.cursor/rules`, `.github/skills`, and the repo root, plus MCP servers in `mcp.json` / `.mcp.json`. Reports malformed or missing frontmatter.
+### Where it looks
 
-### Spec lint (`SQ010`–`SQ060`)
+`SKILL.md` files (recursively) under `.agents/skills`, `.claude/skills`, `.cursor/rules`, `.github/skills`, plus a `SKILL.md` at the repo root. MCP servers are read from `mcp.json` and `.mcp.json` (`mcpServers` or `servers` keys). Other file types, such as Cursor `.mdc` rules, are not scanned. Override the paths in `skillquorum.toml`.
+
+### Rules
+
 | Rule | Severity | Checks |
 |---|---|---|
+| `SQ001` | error | Missing YAML frontmatter block |
+| `SQ002` | error | Frontmatter opened but never closed |
+| `SQ003` | error | Frontmatter is not valid YAML or not a mapping |
 | `SQ010` | error | Missing `name` |
-| `SQ011` | error | Name longer than 64 chars |
-| `SQ012` | error | Name not lowercase-alphanumeric-with-hyphens |
-| `SQ013` | error | Name does not match directory |
-| `SQ020` | error | Missing/empty `description` |
-| `SQ021` | error | Description longer than 1024 chars |
-| `SQ022` | warning | Description very short (weak routing) |
-| `SQ030` | error | Hidden/bidirectional Unicode (Trojan-Source) |
+| `SQ011` | error | Name longer than 64 characters |
+| `SQ012` | error | Name is not lowercase alphanumeric with single hyphens |
+| `SQ013` | error | Name does not match its directory |
+| `SQ020` | error | Missing or empty `description` |
+| `SQ021` | error | Description longer than 1024 characters |
+| `SQ022` | warning | Description shorter than 40 characters (weak routing) |
+| `SQ030` | error | Hidden or bidirectional Unicode control characters |
 | `SQ040` | warning | Broken relative file reference |
-| `SQ050` | warning | Over per-skill token budget |
-| `SQ051` | warning | Over total workspace token budget |
+| `SQ050` | warning | Skill over the per-skill token budget |
+| `SQ051` | warning | Installed skills over the total token budget |
 | `SQ060` | error | Duplicate skill name across directories |
 
+Rules `SQ010`–`SQ021` follow the [Agent Skills specification](https://agentskills.io/specification). Because a single malformed file never aborts a scan, you get every finding in one run.
+
+### Token estimates
+
+Token counts are a deterministic approximation, not an exact count for any one model. Agents use different tokenizers, so no single number is correct for all of them. The estimate is stable across machines, which makes it safe for budget gates, but treat the absolute value as approximate.
+
 ### Collision scan
-Pairwise lexical overlap across the installed roster. Reports two numbers per colliding pair:
-- **similarity** — idf-weighted cosine over descriptions (roster-relative; used for the threshold gate).
-- **worst-victim** — the largest share of either skill's own trigger terms claimed by the other. This is computed per-pair and is **invariant to roster size**, so a skill that fully shadows one victim is still caught in a large roster.
+
+Compares skill **descriptions** pairwise and reports two numbers per colliding pair:
+
+- **similarity**: TF-IDF cosine over descriptions. Relative to the current roster; it decides whether a pair clears `collision.threshold`.
+- **worst-victim**: the largest share of either skill's own trigger terms that the other skill also carries. It is computed from the two skills alone, so it does not shrink as you install more skills.
+
+This is a lexical proxy for how an agent routes prompts. A flagged pair is strong evidence that two descriptions compete for the same words. A clean result is **not** proof of clean routing: two skills that overlap in meaning but share no vocabulary will not be caught. Confirming real routing behavior requires running a live agent, which SkillQuorum does not do.
 
 ## Configuration
 
-Optional `skillquorum.toml` in the repo root (all fields have defaults):
+Optional `skillquorum.toml` in the directory you scan. Every field has a default:
 
 ```toml
 [workspace]
@@ -86,11 +132,20 @@ max_total_skill_tokens = 12000
 threshold = 0.35
 ```
 
-## CI
+A malformed or wrongly typed config file is an error (exit code 2), not silently ignored.
+
+## GitHub Actions
+
+Upload findings to the Security tab as code-scanning alerts:
 
 ```yaml
 name: SkillQuorum
 on: [push, pull_request]
+
+permissions:
+  contents: read
+  security-events: write
+
 jobs:
   skillquorum:
     runs-on: ubuntu-latest
@@ -99,23 +154,50 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npx skillquorum test --format sarif --output skillquorum.sarif
+      - run: npx skillquorum@0.1.0 test --format sarif --output skillquorum.sarif
       - uses: github/codeql-action/upload-sarif@v3
         if: always()
         with:
           sarif_file: skillquorum.sarif
 ```
 
+Pin the version (`@0.1.0`) so a future release can't change your gate unexpectedly. SARIF upload needs code scanning enabled for the repository; check GitHub's current availability for private repositories.
+
+## Programmatic use
+
+```ts
+import { run, renderSarif } from "skillquorum";
+
+const { report } = await run({ root: "." });
+console.log(report.summary, report.collisions);
+```
+
+The JSON and SARIF output carries a `schemaVersion` so integrations can detect format changes.
+
+## Related tools
+
+SkillQuorum covers the offline, repo-level checks. Other tools go deeper on specific jobs:
+
+| Job | Tools |
+|---|---|
+| Security scanning of skills | [Snyk Agent Scan](https://github.com/snyk/agent-scan), [Cisco skill-scanner](https://github.com/cisco-ai-defense/skill-scanner) |
+| Live routing probes | [google/skill-reach](https://github.com/google/skill-reach) |
+| Behavioral sandboxing | [airlock](https://github.com/MuhammadBilal0021/airlock) |
+| MCP server testing | [mcp-assert](https://github.com/blackwell-systems/mcp-assert), [mcp-tester](https://github.com/ar70n/mcp-tester) |
+| Spec-parity linting | [skill-check](https://github.com/thedaviddias/skill-check) |
+
 ## Development
 
 ```bash
 npm install
 npm run typecheck
-npm test
 npm run lint
+npm test
 npm run build
 ```
 
+Issues and pull requests are welcome at [github.com/alxv/skillquorum](https://github.com/alxv/skillquorum/issues).
+
 ## License
 
-MIT
+[MIT](LICENSE)

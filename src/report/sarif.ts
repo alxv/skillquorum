@@ -104,7 +104,7 @@ export function renderSarif(report: Report): string {
         tool: {
           driver: {
             name: "SkillQuorum",
-            informationUri: "https://github.com/skillquorum/skillquorum",
+            informationUri: "https://github.com/alxv/skillquorum",
             version: report.tool.version,
             rules: [...ruleMap.values()],
           },

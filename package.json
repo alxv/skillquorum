@@ -17,7 +17,6 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "dev": "node --experimental-strip-types src/cli.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
@@ -34,6 +33,15 @@
     "security"
   ],
   "license": "MIT",
+  "author": "alxv",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alxv/skillquorum.git"
+  },
+  "bugs": {
+    "url": "https://github.com/alxv/skillquorum/issues"
+  },
+  "homepage": "https://github.com/alxv/skillquorum#readme",
   "dependencies": {
     "smol-toml": "^1.9.1",
     "yaml": "^2.9.1",

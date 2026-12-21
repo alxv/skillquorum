@@ -3,7 +3,6 @@
 [workspace]
 skill_paths = [".agents/skills", ".claude/skills", ".cursor/rules", ".github/skills"]
 mcp_configs = ["mcp.json", ".mcp.json"]
-include_global = false
 
 [budget]
 max_tokens_per_skill = 1500

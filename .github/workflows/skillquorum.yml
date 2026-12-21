@@ -1,12 +1,39 @@
-name: SkillQuorum
+name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   verify:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  sarif:
+    runs-on: ubuntu-latest
+    needs: verify
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@v4
 
@@ -16,18 +43,14 @@ jobs:
           cache: npm
 
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
       - run: npm run build
 
-      # Dogfood: run SkillQuorum on this repo's own skills (if any) and upload SARIF.
+      # Dogfood the CLI and verify the SARIF upload path end to end.
       - name: Run SkillQuorum
-        run: node dist/cli.js test . --format sarif --output skillquorum.sarif || true
+        run: node dist/cli.js test . --format sarif --output skillquorum.sarif
 
       - name: Upload SARIF
-        if: always()
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: skillquorum.sarif
-        continue-on-error: true
+          category: skillquorum

@@ -2,7 +2,7 @@
 
 **One gate for Agent Skills and MCP servers.** SkillQuorum discovers every skill and MCP server in a repository, lints them against the [Agent Skills specification](https://agentskills.io/specification), measures their token cost, and scans the installed roster for trigger collisions — fully offline, with no API keys.
 
-This is the **v0.1 offline core**. Security-scanner and sandbox adapters, MCP `2026-07-28` readiness, and the consensus verdict are on the roadmap (see [the PRD](../PRD_SkillCheck_v2.md)).
+This is the **v0.1 offline core**. Planned next: adapters for existing security scanners and MCP testers, an MCP `2026-07-28` readiness report, and a consensus verdict that reconciles scanners that disagree. None of these exist yet.
 
 > SkillQuorum orchestrates and complements existing engines (Snyk Agent Scan, Cisco skill-scanner, mcp-assert, airlock, …). It does not re-implement their detection logic. The collision scan is a deterministic **lexical proxy** for agent routing, not a model-based guarantee.
 

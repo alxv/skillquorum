@@ -10,7 +10,7 @@ import type { Report, Severity } from "./types.js";
 type Format = "text" | "json" | "sarif";
 
 interface CliOptions {
-  command: "test" | "inventory";
+  command: "test" | "inventory" | "mcp";
   root: string;
   format: Format;
   output: string | undefined;
@@ -29,6 +29,7 @@ const USAGE = `skillquorum v${VERSION} — one gate for Agent Skills & MCP serve
 Usage:
   skillquorum test [path] [options]
   skillquorum inventory [path] [options]
+  skillquorum mcp [path] [options]      MCP 2026-07-28 readiness report
 
 Options:
   --format <text|json|sarif>   Output format (default: text)
@@ -51,8 +52,9 @@ function parseArgs(argv: string[]): CliOptions | { help: true } | { version: tru
   }
 
   const first = args[0];
-  const command = first === "inventory" ? "inventory" : "test";
-  if (first === "test" || first === "inventory") {
+  let command: CliOptions["command"] = "test";
+  if (first === "inventory" || first === "mcp" || first === "test") {
+    command = first;
     args.shift();
   }
 
@@ -114,6 +116,24 @@ function shouldFail(report: Report, failOn: Severity): boolean {
   return false;
 }
 
+function renderMcpReadiness(report: Report): string {
+  const r = report.mcpReadiness;
+  const mcpFindings = report.findings.filter((f) => f.ruleId.startsWith("MCP"));
+  const lines = [
+    `MCP 2026-07-28 readiness: ${r.verdict.toUpperCase()}`,
+    r.summary,
+    `removed/replaced references: ${String(r.removedSignalCount)} · modern features seen: ${String(r.modernSignalCount)}`,
+  ];
+  for (const f of mcpFindings) {
+    const loc =
+      f.location !== undefined
+        ? ` (${f.location.file}${f.location.line !== undefined ? `:${String(f.location.line)}` : ""})`
+        : "";
+    lines.push(`  [${f.ruleId}] ${f.message}${loc}`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
 function renderInventory(report: Report): string {
   const lines = [
     `skills: ${String(report.workspace.skillCount)}`,
@@ -167,6 +187,26 @@ async function main(): Promise<number> {
       options.output,
     );
     return EXIT.pass;
+  }
+
+  if (options.command === "mcp") {
+    let text: string;
+    switch (options.format) {
+      case "json":
+        text = renderJson(report);
+        break;
+      case "sarif":
+        text = renderSarif(report);
+        break;
+      case "text":
+        text = renderMcpReadiness(report);
+        break;
+    }
+    await emit(text, options.output);
+    // `not-ready` is a failing gate for the dedicated MCP command.
+    return report.mcpReadiness.verdict === "not-ready"
+      ? EXIT.findings
+      : EXIT.pass;
   }
 
   let text: string;

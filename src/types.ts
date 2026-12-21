@@ -2,9 +2,10 @@ import { z } from "zod";
 
 /**
  * The normalized finding schema is versioned so downstream CI integrations do
- * not silently break between SkillQuorum releases.
+ * not silently break between SkillQuorum releases. Bumped to 0.2.0 when the
+ * MCP readiness section was added to the report.
  */
-export const SCHEMA_VERSION = "0.1.0" as const;
+export const SCHEMA_VERSION = "0.2.0" as const;
 
 export const SeveritySchema = z.enum(["error", "warning", "info"]);
 export type Severity = z.infer<typeof SeveritySchema>;
@@ -100,6 +101,29 @@ export const CollisionPairSchema = z.object({
 });
 export type CollisionPair = z.infer<typeof CollisionPairSchema>;
 
+export const McpReadinessVerdictSchema = z.enum([
+  "ready",
+  "not-ready",
+  "partial",
+  "not-applicable",
+]);
+export type McpReadinessVerdict = z.infer<typeof McpReadinessVerdictSchema>;
+
+export const McpReadinessSchema = z.object({
+  /** Whether the repository appears to contain MCP server source at all. */
+  detected: z.boolean(),
+  verdict: McpReadinessVerdictSchema,
+  /** The spec revision this readiness check targets. */
+  targetSpec: z.literal("2026-07-28"),
+  /** Count of references to removed/replaced methods or headers. */
+  removedSignalCount: z.number().int().nonnegative(),
+  /** Count of references to features the new spec requires or introduces. */
+  modernSignalCount: z.number().int().nonnegative(),
+  /** A one-line, human-readable explanation of the verdict. */
+  summary: z.string(),
+});
+export type McpReadiness = z.infer<typeof McpReadinessSchema>;
+
 export const ReportSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   tool: z.object({
@@ -114,6 +138,7 @@ export const ReportSchema = z.object({
   }),
   findings: z.array(FindingSchema),
   collisions: z.array(CollisionPairSchema),
+  mcpReadiness: McpReadinessSchema,
   summary: z.object({
     errors: z.number().int().nonnegative(),
     warnings: z.number().int().nonnegative(),

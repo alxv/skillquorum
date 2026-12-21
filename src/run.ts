@@ -2,6 +2,7 @@ import { loadConfig, type ResolvedConfig } from "./config.js";
 import { discoverWorkspace } from "./discovery.js";
 import { scanCollisions } from "./collision.js";
 import { lintWorkspace, setEngineVersion } from "./lint.js";
+import { scanMcpReadiness } from "./mcp/readiness.js";
 import { VERSION } from "./version.js";
 import {
   SCHEMA_VERSION,
@@ -46,9 +47,14 @@ export async function run(options: RunOptions): Promise<RunResult> {
   const config = options.config ?? (await loadConfig(options.root));
   const workspace = await discoverWorkspace(options.root, config);
 
-  const findings = lintWorkspace(workspace, config);
+  const lintFindings = lintWorkspace(workspace, config);
   const collisions = scanCollisions(workspace.skills, config.collisionThreshold);
+  const { readiness, findings: mcpFindings } = await scanMcpReadiness(
+    workspace.root,
+  );
   const totalSkillTokens = workspace.skills.reduce((sum, s) => sum + s.tokens, 0);
+
+  const findings = [...lintFindings, ...mcpFindings];
 
   const report: Report = {
     schemaVersion: SCHEMA_VERSION,
@@ -61,6 +67,7 @@ export async function run(options: RunOptions): Promise<RunResult> {
     },
     findings,
     collisions,
+    mcpReadiness: readiness,
     summary: summarize(findings),
   };
 

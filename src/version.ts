@@ -3,4 +3,4 @@
  * the release process. Hard-coded rather than imported so the build has no JSON
  * module resolution dependency.
  */
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";

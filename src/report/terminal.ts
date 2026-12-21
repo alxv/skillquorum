@@ -76,5 +76,26 @@ export function renderTerminal(report: Report): string {
     }
   }
 
+  const { mcpReadiness } = report;
+  if (mcpReadiness.detected) {
+    const label = mcpVerdictLabel(mcpReadiness.verdict);
+    lines.push(`MCP 2026-07-28  ${label} ${dim(mcpReadiness.summary)}`);
+  } else {
+    lines.push(`MCP 2026-07-28  ${dim("no MCP server source detected")}`);
+  }
+
   return `${lines.join("\n")}\n`;
+}
+
+function mcpVerdictLabel(verdict: Report["mcpReadiness"]["verdict"]): string {
+  switch (verdict) {
+    case "ready":
+      return paint(32, "READY");
+    case "not-ready":
+      return red("NOT READY");
+    case "partial":
+      return yellow("PARTIAL");
+    case "not-applicable":
+      return dim("N/A");
+  }
 }

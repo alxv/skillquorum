@@ -12,13 +12,14 @@ SkillQuorum finds every `SKILL.md` and MCP server config in a repository, lints 
 ```text
 $ npx skillquorum test
 
-SkillQuorum v0.1.0
+SkillQuorum v0.2.0
 Inventory   3 skills · 2 MCP servers · ~247 tokens
 Lint        1 error(s), 1 warning(s)
   ERR  [SQ012] Bad_Name Skill name 'Bad_Name' must be lowercase alphanumeric with single hyphens, not starting or ending with a hyphen. .cursor/rules/Bad_Name/SKILL.md
   WARN [SQ040] Bad_Name Referenced file 'references/NOPE.md' does not exist in the skill directory. .cursor/rules/Bad_Name/SKILL.md:8
 Collisions  1 pair(s)
   db-migrator ↔ postgres-tuning  worst-victim 0.61 · sim 0.42 shared: add, index, migration, postgr, postgresql, query
+MCP 2026-07-28  no MCP server source detected
 ```
 
 ## Status: v0.1, offline core
@@ -30,7 +31,8 @@ Collisions  1 pair(s)
 | Trigger-collision scan (lexical) | Available |
 | JSON and SARIF 2.1.0 output, CI exit codes | Available |
 | MCP server **discovery and inventory** | Available |
-| MCP server **testing** (conformance, fuzzing, `2026-07-28` readiness) | Planned |
+| MCP **`2026-07-28` readiness scan** (static, source-based) | Available |
+| MCP server **live testing** (conformance, fuzzing over the wire) | Planned |
 | Adapters for existing security scanners and sandboxes | Planned |
 | Consensus verdict across scanners that disagree | Planned |
 
@@ -48,8 +50,9 @@ npm install -D skillquorum      # or add to a project
 ## Usage
 
 ```bash
-skillquorum test [path]         # lint + token budget + collision scan; gates CI
+skillquorum test [path]         # lint + token budget + collision + MCP readiness; gates CI
 skillquorum inventory [path]    # list skills, MCP servers, and total token cost
+skillquorum mcp [path]          # focused MCP 2026-07-28 readiness report
 ```
 
 `path` defaults to the current directory.
@@ -115,6 +118,38 @@ Compares skill **descriptions** pairwise and reports two numbers per colliding p
 
 This is a lexical proxy for how an agent routes prompts. A flagged pair is strong evidence that two descriptions compete for the same words. A clean result is **not** proof of clean routing: two skills that overlap in meaning but share no vocabulary will not be caught. Confirming real routing behavior requires running a live agent, which SkillQuorum does not do.
 
+### MCP 2026-07-28 readiness
+
+The [`2026-07-28` MCP revision](https://modelcontextprotocol.io/specification/2026-07-28/changelog) is the first that is not backwards compatible: it removed the `initialize` handshake, protocol sessions, `ping`, SSE resumability, and more, and made `server/discover` and `resultType` mandatory.
+
+`skillquorum mcp` scans your repository's **source text** for references to the methods and headers the new spec removed or now requires, and returns a verdict:
+
+| Verdict | Meaning |
+|---|---|
+| `ready` | Implements `server/discover` and `resultType`, with no references to removed features |
+| `not-ready` | References one or more removed/replaced methods or headers |
+| `partial` | No removed references, but `server/discover` and/or `resultType` were not found (likely still targets `2025-11-25`) |
+| `not-applicable` | No MCP server source detected in the repo |
+
+This is a **static heuristic**, not a conformance certificate. It reads source; it does not connect to a running server. A definitive check requires a live conformance test such as [mcp-assert](https://github.com/blackwell-systems/mcp-assert) or [mcp-tester](https://github.com/ar70n/mcp-tester). The verdict always says so.
+
+MCP findings are reported as warnings/info, so `skillquorum test` does **not** fail on them by default; use `--fail-on warning` to gate on them, or `skillquorum mcp`, which exits non-zero on `not-ready`.
+
+| Rule | Severity | Removed/required feature (SEP) |
+|---|---|---|
+| `MCP001` | warning | `Mcp-Session-Id` header — sessions removed (SEP-2567) |
+| `MCP002` | warning | `notifications/initialized` handshake removed (SEP-2575) |
+| `MCP003` | info | `ping` method removed (SEP-2575) |
+| `MCP004` | warning | `logging/setLevel` removed (SEP-2575) |
+| `MCP005` | warning | `notifications/roots/list_changed` removed (SEP-2575) |
+| `MCP006` | warning | `resources/subscribe` / `unsubscribe` removed (SEP-2575) |
+| `MCP007` | warning | `Last-Event-ID` / SSE resumability removed (SEP-2575) |
+| `MCP008` | warning | `tasks/result` / `tasks/list` moved to extension (SEP-2663) |
+| `MCP009` | warning | `roots/list` / `sampling/createMessage` / `elicitation/create` replaced by MRTR (SEP-2322) |
+| `MCP010` | warning | `notifications/elicitation/complete` / `elicitationId` removed (SEP-2322) |
+| `MCP020` | warning | `server/discover` not found — now required (SEP-2575) |
+| `MCP021` | info | `resultType` not found — now required (SEP-2322) |
+
 ## Configuration
 
 Optional `skillquorum.toml` in the directory you scan. Every field has a default:
@@ -154,7 +189,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npx skillquorum@0.1.0 test --format sarif --output skillquorum.sarif
+      - run: npx skillquorum@0.2.0 test --format sarif --output skillquorum.sarif
       - uses: github/codeql-action/upload-sarif@v3
         if: always()
         with:

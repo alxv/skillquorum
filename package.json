@@ -1,6 +1,6 @@
 {
   "name": "skillquorum",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One gate for Agent Skills and MCP servers: offline discovery, inventory, lint, token budget, and trigger-collision scanning with JSON and SARIF output.",
   "type": "module",
   "bin": {

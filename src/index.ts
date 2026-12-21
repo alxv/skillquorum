@@ -2,6 +2,7 @@ export { run, type RunOptions, type RunResult } from "./run.js";
 export { discoverWorkspace, displayPath } from "./discovery.js";
 export { lintWorkspace } from "./lint.js";
 export { scanCollisions } from "./collision.js";
+export { scanMcpReadiness, type McpReadinessResult } from "./mcp/readiness.js";
 export { estimateTokens } from "./tokens.js";
 export { parseSkillFile } from "./parse.js";
 export {

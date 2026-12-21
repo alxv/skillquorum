@@ -1,0 +1,3 @@
+# Reference
+
+Composite index guidance.

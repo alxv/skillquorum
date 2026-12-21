@@ -1,0 +1,13 @@
+# SkillQuorum configuration. Every field is optional; defaults are shown.
+
+[workspace]
+skill_paths = [".agents/skills", ".claude/skills", ".cursor/rules", ".github/skills"]
+mcp_configs = ["mcp.json", ".mcp.json"]
+include_global = false
+
+[budget]
+max_tokens_per_skill = 1500
+max_total_skill_tokens = 12000
+
+[collision]
+threshold = 0.35

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "local-db": {
+      "command": "node",
+      "args": ["server.js"]
+    },
+    "remote-api": {
+      "type": "http",
+      "url": "https://example.com/mcp"
+    }
+  }
+}
